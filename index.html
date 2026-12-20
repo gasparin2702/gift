@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#143d2c">
+<title>Puzzle</title>
+<link rel="icon" href="assets/character.png">
+<style>
+  html, body { margin:0; height:100%; overflow:hidden; background:#10261c; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:#fff; -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent; }
+  body:not(.ar), html:not(.ar-html) {}
+  body.ar, html.ar-html { background:transparent !important; }
+  html.ar-html { background:#000 !important; }
+  body.demo { background: radial-gradient(ellipse at 50% 30%, #2f6b4c 0%, #143d2c 70%); }
+  canvas#gl { position:absolute; top:0; left:0; touch-action:none; z-index:1; }
+  video { z-index:-2; }
+  .overlay { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; background:rgba(12,34,24,.94); }
+  .overlay.hidden { display:none; }
+  h1 { margin:0; font-size:1.7rem; }
+  p { margin:0; max-width:30ch; line-height:1.4; opacity:.9; }
+  button { font:inherit; border:0; border-radius:999px; padding:14px 26px; cursor:pointer; }
+  .primary { background:#ffd54a; color:#3b2a00; font-weight:700; font-size:1.1rem; box-shadow:0 4px 0 #b88a00; }
+  .link { background:transparent; color:#cfe9d8; text-decoration:underline; padding:8px 12px; }
+  .warn { background:#5a2a00; color:#ffe3c2; padding:10px 14px; border-radius:12px; font-size:.9rem; max-width:32ch; }
+  .warn:empty { display:none; }
+  #hud { position:fixed; top:0; left:0; right:0; z-index:5; display:flex; justify-content:space-between; align-items:center; padding:calc(env(safe-area-inset-top) + 10px) 14px 0; pointer-events:none; }
+  #count { background:rgba(0,0,0,.45); padding:6px 14px; border-radius:999px; font-weight:700; transition:transform .2s; }
+  #count.bump { transform:scale(1.35); }
+  #reset { pointer-events:auto; background:rgba(0,0,0,.45); color:#fff; padding:8px 14px; font-size:1.2rem; }
+  #hint { position:fixed; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 18px); z-index:5; text-align:center; padding:0 20px; pointer-events:none; }
+  #hint span { display:inline-block; background:rgba(0,0,0,.55); padding:9px 16px; border-radius:16px; font-size:.95rem; }
+  #hint span:empty { display:none; }
+  #card { position:fixed; left:50%; bottom:calc(env(safe-area-inset-bottom) + 24px); transform:translate(-50%, 140%); z-index:6; width:min(88vw, 360px); background:#fffbe6; color:#3b2a00; border-radius:20px; padding:18px 20px; text-align:center; box-shadow:0 10px 30px rgba(0,0,0,.4); transition:transform .5s cubic-bezier(.2,1.2,.4,1); }
+  #card.show { transform:translate(-50%, 0); }
+  #card p { color:#3b2a00; max-width:none; margin-bottom:12px; font-size:1.05rem; }
+</style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+
+  <div id="hud">
+    <div id="count">&#10024; <span id="n">0</span></div>
+    <button id="reset" aria-label="reset">&#8635;</button>
+  </div>
+  <div id="hint"><span id="hintText"></span></div>
+  <div id="card"><p id="cardMsg"></p><button class="primary" id="again"></button></div>
+
+  <div id="start" class="overlay">
+    <h1 id="tTitle"></h1>
+    <p id="tSub"></p>
+    <div class="warn" id="warn"></div>
+    <button class="primary" id="btnAR"></button>
+    <button class="link" id="btnDemo"></button>
+  </div>
+
+  <div id="err" class="overlay hidden">
+    <p id="errMsg"></p>
+    <button class="primary" id="errDemo"></button>
+    <button class="link" id="errRetry"></button>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="libs/three.min.js"></script>
+  <script src="libs/ar-threex.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
