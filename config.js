@@ -4,13 +4,23 @@
 window.CONFIG = {
 
   // "en" or "es"  (texts are in the TEXT section below, edit them freely)
-  lang: "en",
+  lang: "es",
 
   // Files you can swap for your own (keep the same names, or change the paths here)
   assets: {
     character: "assets/character.png",   // transparent PNG, feet at the bottom edge, roughly square
-    jingle:    "assets/jingle.wav",      // plays when the puzzle is solved (.wav / .mp3 / .ogg)
-    snap:      "assets/snap.wav",        // tiny click when a block is dropped
+    // Sound cues. Replace any of them with your own file (.mp3 / .wav / .ogg).
+    sfx: {
+      find:   "assets/sfx_find.mp3",     // puzzle solved
+      yahaha: "assets/sfx_yahaha.mp3",   // spirit pops out (+ a little background after it)
+      seed:   "assets/sfx_seed.mp3",     // golden treasure appears
+      click:  "assets/sfx_click.mp3",    // treasure tapped
+      hehe:   "assets/sfx_hehe.mp3",     // spirit flies into the gift bag
+      snap:   "assets/snap.wav"          // block dropped
+    },
+    gift:      "assets/gift.png",        // the picture of the gift (shown in the world and in the item panel)
+    // Optional 3D model for the character (.glb). Leave "" to use character.png. See README.
+    model:     "assets/model.glb",
     pattern:   "assets/marker.patt",     // marker pattern (generated together with marker.png)
     markerImg: "assets/marker.png",      // only used by the no-camera mode as a table top
     cameraParams: "libs/data/camera_para.dat"
@@ -18,6 +28,15 @@ window.CONFIG = {
 
   // Size of the character, in "marker widths" (0.28 is a bit over a quarter of the card width)
   characterHeight: 0.28,
+
+  // Only used when assets.model is set. yawOffset (radians) turns the model if it does not face the camera.
+  model: { yawOffset: 0, scale: 1 },
+  // Shown small on the start screen when a model is used (the model's license may require it)
+  modelCredit: "Model: Makar from Wind Waker - The Legend Of Zelda by Jaspreet Singh, CC BY",
+
+  // Leaf copter on its head: y = height as a fraction of the character image (0.9 = near the top),
+  // modelY = same for a 3D model (1.0 = right above its head), width in marker units. enabled:false removes it.
+  propeller: { enabled: true, y: 0.9, modelY: 1.0, width: 0.2 },
 
   // The statue. "X" = stone block. Always 5 columns x 5 rows. Top row is the far side.
   pattern: [
@@ -31,7 +50,7 @@ window.CONFIG = {
   // How many blocks start out loose (the rest begin already in place). 1 = very easy, 5 = a bit longer.
   looseBlocks: 3,
 
-  // Saved on the phone: how many golden treasures have been collected
+  // Saved on the phone: how many gifts have been received
   storageKey: "gift-gold-count",
 
   TEXT: {
@@ -50,9 +69,13 @@ window.CONFIG = {
       lost: "Looking for the card...",
       drag: "Touch a block, hold it with the magnet and drag it. Copy the statue!",
       solved: "It matches!",
-      tapGold: "Tap the golden treasure!",
-      collected: "Collected",
+      speaker: "Korok",
+      dlgFound: "Yahaha! You found me!",
+      itemTitle: "A little gift",
+      itemDesc: "Something small that someone prepared for you... Open it to find out what it is!",
+      itemBtn: "Receive",
       again: "Play again",
+      openGift: "Open your little gift!",
       message: "Happy birthday! (edit this message in config.js)"
     },
     es: {
@@ -70,9 +93,13 @@ window.CONFIG = {
       lost: "Buscando la tarjeta...",
       drag: "Toca un bloque, sujétalo con el imán y arrástralo. ¡Copia la estatua!",
       solved: "¡Coincide!",
-      tapGold: "¡Toca el tesoro dorado!",
-      collected: "Recogidos",
+      speaker: "Kolog",
+      dlgFound: "¡Yahaha! ¡Me encontraste!",
+      itemTitle: "Un regalito",
+      itemDesc: "Algo pequeño que alguien preparó para ti... ¡Ábrelo para descubrir qué es!",
+      itemBtn: "Recibir",
       again: "Jugar otra vez",
+      openGift: "¡Abre el regalito!",
       message: "¡Feliz cumpleaños! (edita este mensaje en config.js)"
     }
   }

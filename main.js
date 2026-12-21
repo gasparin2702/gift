@@ -31,15 +31,16 @@
   let held = null, grabOff = new THREE.Vector2(), ring;
   let phase = "idle";            // idle | play | celebrate | collect | done
   let ct = 0;                    // celebration clock
-  let spirit = null, gold = null, glow = null, statueMats = [], boardTiles = [];
+  let modelObj = null, modelFit = 1, mixer = null, stalk = null;
+  let spirit = null, prop = null, bag = null, gold = null, glow = null, statueMats = [], boardTiles = [];
   const particles = [];
   const targetCells = [];
   C.pattern.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === "X") targetCells.push([c - BOARD, r - BOARD]); }));
   const targetSet = new Set(targetCells.map(([i, j]) => key(i, j)));
 
   // ---------- audio ----------
-  const sfx = { jingle: new Audio(C.assets.jingle), snap: new Audio(C.assets.snap) };
-  sfx.jingle.preload = sfx.snap.preload = "auto";
+  const sfx = {};
+  Object.keys(C.assets.sfx).forEach((k) => { sfx[k] = new Audio(C.assets.sfx[k]); sfx[k].preload = "auto"; });
   function unlockAudio() {
     Object.values(sfx).forEach((a) => {
       a.muted = true;
@@ -47,8 +48,8 @@
       if (p && p.then) p.then(() => { a.pause(); a.currentTime = 0; a.muted = false; }).catch(() => { a.muted = false; });
     });
   }
-  function playSnap() { try { const a = sfx.snap.cloneNode(); a.play().catch(() => {}); } catch (e) {} if (navigator.vibrate) navigator.vibrate(25); }
-  function playJingle() { try { sfx.jingle.currentTime = 0; sfx.jingle.play().catch(() => {}); } catch (e) {} }
+  function play(name) { const a = sfx[name]; if (!a) return; try { const c = a.cloneNode(); c.play().catch(() => {}); } catch (e) {} }
+  function playSnap() { play("snap"); if (navigator.vibrate) navigator.vibrate(25); }
 
   // ---------- UI text ----------
   $("tTitle").textContent = T.title; $("tSub").textContent = T.sub;
@@ -56,6 +57,12 @@
   $("errDemo").textContent = T.playDemo; $("errRetry").textContent = T.retry;
   $("again").textContent = T.again;
   $("n").textContent = String(parseInt(localStorage.getItem(C.storageKey) || "0", 10) || 0);
+  $("dlgWho").textContent = T.speaker;
+  $("itemImg").src = C.assets.gift; $("itemTitle").textContent = T.itemTitle; $("itemDesc").textContent = T.itemDesc; $("itemBtnT").textContent = T.itemBtn;
+  if (C.assets.model && C.modelCredit) $("credit").textContent = C.modelCredit;
+  const dialogEl = $("dialog"), itemEl = $("item");
+  function showDialog(t) { setHint(""); $("dlgText").textContent = t; dialogEl.classList.add("show"); }
+  function hideDialog() { dialogEl.classList.remove("show"); }
   const hintEl = $("hintText");
   const setHint = (s) => { hintEl.textContent = s || ""; };
   if (/(FBAN|FBAV|Instagram|Line\/|WhatsApp|Messenger|MicroMessenger|Snapchat|TikTok|; wv\))/i.test(navigator.userAgent)) $("warn").textContent = T.inApp;
@@ -67,6 +74,7 @@
   $("errRetry").onclick = () => location.reload();
   $("reset").onclick = () => { if (world) resetPuzzle(); };
   $("again").onclick = () => resetPuzzle();
+  $("itemBtn").onclick = () => { if (phase === "collect") collectGold(); };
 
   // ---------- textures ----------
   function canvasTex(w, h, draw) {
@@ -142,22 +150,59 @@
     world.add(spirit);
 
     gold = makeGold(); gold.visible = false; world.add(gold);
+    stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 1, 8), new THREE.MeshStandardMaterial({ color: 0x4c8a3a, roughness: 0.8 }));
+    stalk.visible = false; world.add(stalk);
+    prop = new THREE.Sprite(new THREE.SpriteMaterial({ map: propTex(), transparent: true, depthWrite: false }));
+    prop.visible = false; prop.renderOrder = 6; world.add(prop);
+    bag = makeBag(); bag.visible = false; world.add(bag);
+    loadModel();
     initPuzzle();
   }
 
-  function makeGold() {
-    const g = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffc928, metalness: 0.55, roughness: 0.28, emissive: 0x6b4a00, emissiveIntensity: 0.6 });
-    [[0.055, 0.0, 1.0], [0.042, 0.055, 0.9], [0.028, 0.098, 0.85]].forEach(([r, y, sy]) => {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), mat); s.scale.y = 0.62 * sy; s.position.y = y; g.add(s);
+  function propTex() {
+    return canvasTex(256, 64, (g) => {
+      const leaf = (dir, c1, c2) => {
+        g.save(); g.translate(128, 32); g.scale(dir, 1);
+        g.fillStyle = c1; g.beginPath(); g.moveTo(4, 32); g.quadraticCurveTo(50, 2, 122, 28); g.quadraticCurveTo(60, 58, 4, 32); g.fill();
+        g.strokeStyle = c2; g.lineWidth = 3; g.beginPath(); g.moveTo(8, 32); g.lineTo(112, 28); g.stroke(); g.restore();
+      };
+      leaf(1, "#6fd15b", "#2f8a3a"); leaf(-1, "#8be06e", "#2f8a3a");
+      g.fillStyle = "#3b7a45"; g.beginPath(); g.arc(128, 32, 7, 0, 7); g.fill();
     });
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 16), mat); tip.position.y = 0.14; tip.rotation.z = 0.35; g.add(tip);
-    const eyeM = new THREE.MeshBasicMaterial({ color: 0x2b1b00 });
-    [-1, 1].forEach((s) => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.0075, 10, 8), eyeM); e.position.set(s * 0.02, 0.062, 0.04); g.add(e); });
+  }
+
+  const BAG = { x: 0.25, z: 0.38, w: 0.15, h: 0.18, d: 0.085 };
+  function makeBag() {
+    const g = new THREE.Group(); g.position.set(BAG.x, 0, BAG.z);
+    const front = canvasTex(128, 160, (c, w, h) => {
+      c.fillStyle = "#ef6f8e"; c.fillRect(0, 0, w, h);
+      c.fillStyle = "rgba(255,255,255,.55)"; for (let k = 0; k < 6; k++) { c.beginPath(); c.arc(20 + (k % 3) * 44, 50 + Math.floor(k / 3) * 56 + (k % 3) * 6, 6, 0, 7); c.fill(); }
+      c.fillStyle = "#fff"; c.beginPath(); c.moveTo(64, 112); c.bezierCurveTo(30, 84, 52, 62, 64, 80); c.bezierCurveTo(76, 62, 98, 84, 64, 112); c.fill();
+      c.fillStyle = "#c94f6d"; c.fillRect(0, h - 10, w, 10);
+    });
+    const mFront = new THREE.MeshStandardMaterial({ map: front, side: THREE.DoubleSide, roughness: 0.8 });
+    const mSide = new THREE.MeshStandardMaterial({ color: 0xd95b7b, side: THREE.DoubleSide, roughness: 0.8 });
+    const { w, h, d } = BAG;
+    const pf = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mFront); pf.position.set(0, h / 2, d / 2);
+    const pb = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mFront); pb.position.set(0, h / 2, -d / 2); pb.rotation.y = Math.PI;
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(d, h), mSide); pl.position.set(-w / 2, h / 2, 0); pl.rotation.y = Math.PI / 2;
+    const pr = new THREE.Mesh(new THREE.PlaneGeometry(d, h), mSide); pr.position.set(w / 2, h / 2, 0); pr.rotation.y = -Math.PI / 2;
+    const pd = new THREE.Mesh(new THREE.PlaneGeometry(w, d), mSide); pd.position.y = 0.002; pd.rotation.x = -Math.PI / 2;
+    g.add(pf, pb, pl, pr, pd);
+    const hm = new THREE.MeshStandardMaterial({ color: 0xfff1d6, roughness: 0.6 });
+    [d / 2 + 0.002, -d / 2 - 0.002].forEach((z) => { const t = new THREE.Mesh(new THREE.TorusGeometry(w * 0.27, 0.0045, 8, 28, Math.PI), hm); t.position.set(0, h, z); g.add(t); });
+    g.userData.mouth = new THREE.Vector3(BAG.x, h, BAG.z);
+    return g;
+  }
+
+  function makeGold() {          // the floating gift (kept the old name "gold" internally)
+    const g = new THREE.Group();
     const glowMat = new THREE.SpriteMaterial({ map: starTex(), color: 0xffe27a, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-    glow = new THREE.Sprite(glowMat); glow.scale.set(0.5, 0.5, 1); glow.position.y = 0.07; g.add(glow);
-    const hit = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial()); hit.visible = false; hit.position.y = 0.07; hit.name = "goldhit"; g.add(hit);
-    g.userData.hit = hit;
+    glow = new THREE.Sprite(glowMat); glow.scale.set(0.3, 0.3, 1); glow.position.y = 0.08; glow.renderOrder = 6; g.add(glow);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.TextureLoader().load(C.assets.gift), transparent: true, depthWrite: false }));
+    sp.scale.set(0.15, 0.15, 1); sp.position.y = 0.08; sp.renderOrder = 7; g.add(sp);
+    const hit = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 6), new THREE.MeshBasicMaterial()); hit.visible = false; hit.position.y = 0.08; g.add(hit);
+    g.userData.hit = hit; g.userData.sp = sp;
     return g;
   }
 
@@ -195,7 +240,10 @@
 
   function resetPuzzle() {
     phase = "play"; held = null; ring.visible = false;
-    spirit.visible = false; gold.visible = false; gold.scale.set(1, 1, 1);
+    setActor(false); bag.visible = false; bag.rotation.z = 0; bag.userData.wob = undefined;
+    gold.visible = false; gold.scale.set(1, 1, 1); gold.userData.collect = undefined; leaveT = -1;
+    spirit.userData.card = false; hideDialog(); itemEl.classList.remove("show");
+    gold.userData.sp.material.opacity = 1;
     particles.splice(0).forEach((p) => world.remove(p.m));
     $("card").classList.remove("show");
     initPuzzle();
@@ -285,10 +333,16 @@
   }
 
   // ---------- celebration ----------
-  const SP_Z = cellZ(6) - 0.03;          // where the spirit hops (in front of the board)
+  const SP_Z = cellZ(6) - 0.03;                      // where the spirit hovers (in front of the board)
+  const HOVER = { x: -0.10, y: 0.17 };
+  const T_POP = 2.3, T_GOLD = 4.2;                   // seconds after solving (matches the audio cues)
+  let leaveT = -1;
+
   function startCelebration() {
-    phase = "celebrate"; ct = 0; setHint(T.solved);
-    spirit.visible = false; spirit.userData.popped = false; spirit.userData.jingle = false; spirit.userData.gold = false;
+    phase = "celebrate"; ct = 0; leaveT = -1; setHint(T.solved);
+    const E = spirit.userData; E.popped = false; E.gold = false; E.leaveSound = false; E.line = false; E.gone = false;
+    setActor(false);
+    play("find");
     burst(new THREE.Vector3(0, 0.05, SP_Z), 26);
   }
   function burst(pos, n) {
@@ -304,49 +358,119 @@
     }
   }
 
-  function updateCelebration(dt) {
-    ct += dt;
-    // blocks flash gold
-    const pulse = 0.5 + 0.5 * Math.sin(ct * 8);
-    blocks.forEach((b) => { b.mesh.material.emissive.setRGB(0.5 * pulse, 0.35 * pulse, 0); b.mesh.material.color.lerp(new THREE.Color(0xffd54a), 0.04); });
-    statueMats.forEach((m) => m.emissive.setRGB(0.3 * pulse, 0.22 * pulse, 0));
+  function setActor(v) {
+    const useModel = !!modelObj;
+    spirit.visible = v && !useModel;
+    if (modelObj) modelObj.visible = v;
+    prop.visible = v && C.propeller.enabled !== false;
+    stalk.visible = prop.visible && !!modelObj;
+  }
+  function loadModel() {
+    if (!C.assets.model || !THREE.GLTFLoader) return;
+    new THREE.GLTFLoader().load(C.assets.model, (gltf) => {
+      const root = gltf.scene;
+      root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; if (o.material && o.material.metalness > 0.6) o.material.metalness = 0.2; } });
+      const box = new THREE.Box3().setFromObject(root, true), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+      root.position.set(-c.x, -box.min.y, -c.z);
+      const holder = new THREE.Group(); holder.rotation.order = "YXZ"; holder.add(root);
+      modelFit = (C.characterHeight / Math.max(size.y, 1e-6)) * (C.model.scale || 1);
+      holder.visible = false; world.add(holder); modelObj = holder;
+      if (gltf.animations && gltf.animations.length) { mixer = new THREE.AnimationMixer(root); mixer.clipAction(gltf.animations[0]).play(); }
+    }, undefined, (e) => console.warn("model failed to load, using the picture instead", e));
+  }
 
-    if (ct > 0.45 && !spirit.userData.popped) { spirit.userData.popped = true; spirit.visible = true; spirit.userData.t0 = ct; }
-    if (ct > 0.7 && !spirit.userData.jingle) { spirit.userData.jingle = true; playJingle(); }
-    if (spirit.userData.popped) animateSpirit(ct - spirit.userData.t0);
+  // places the spirit (picture or 3D model) + its leaf copter
+  const IMG_H = () => C.characterHeight * (512 / 429);
+  // Hand position (the arm that does NOT wave), in the model's own units measured from the middle of its feet.
+  // Default is for the Makar model; override with propeller.hand in config.js for another model.
+  const HAND = () => new THREE.Vector3(...((C.propeller && C.propeller.hand) || [0.215, 0.198, -0.007]));
+  function placeSpirit(x, y, z, sc, tilt, sx, sy, t) {
+    let px, py, pz, w = C.propeller.width * sc;
+    if (modelObj) {
+      const k = modelFit * sc;
+      modelObj.position.set(x, y, z); modelObj.scale.set(k * sx, k * sy, k * sx);
+      const cam = world.worldToLocal(new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld));
+      modelObj.rotation.set(0, Math.atan2(cam.x - x, cam.z - z) + (C.model.yawOffset || 0), tilt);
+      modelObj.updateMatrix();
+      const hp = HAND().applyMatrix4(modelObj.matrix);                  // hand in world-group space
+      const len = (C.propeller.stalk === undefined ? 0.12 : C.propeller.stalk) * sc * sy;
+      const ux = -Math.sin(tilt), uy = Math.cos(tilt);
+      stalk.position.set(hp.x + ux * len / 2, hp.y + uy * len / 2, hp.z); stalk.scale.set(sc, Math.max(len, 1e-4), sc); stalk.rotation.z = tilt;
+      px = hp.x + ux * len; py = hp.y + uy * len; pz = hp.z + 0.001; w *= 0.9;
+    } else {
+      const H = IMG_H();
+      spirit.position.set(x, y, z);
+      spirit.scale.set(H * sc * sx, H * sc * sy, 1);
+      spirit.material.rotation = tilt;
+      const ph = C.propeller.y * H * sc * sy;
+      px = x - Math.sin(tilt) * ph; py = y + Math.cos(tilt) * ph; pz = z + 0.001;
+    }
+    prop.position.set(px, py, pz);
+    const spin = t * 38;
+    prop.scale.set(Math.max(0.1, Math.abs(Math.cos(spin))) * w, w * 0.26, 1);
+    prop.material.rotation = tilt;
+  }
+  const bez = (a, b, c, u) => a.clone().multiplyScalar((1 - u) * (1 - u)).addScaledVector(b, 2 * (1 - u) * u).addScaledVector(c, u * u);
+  const smooth = (u) => u * u * (3 - 2 * u);
 
-    if (ct > 3.0 && !spirit.userData.gold) {
-      spirit.userData.gold = true; gold.visible = true; gold.userData.t0 = ct;
-      burst(new THREE.Vector3(spirit.position.x, 0.12, SP_Z), 18);
-      phase = "collect"; setHint(T.tapGold);
+  function spiritTick(t, dt) {                         // t = seconds since the pop
+    const pop = clamp(t / 0.55, 0, 1), sc = easeOutBack(pop);
+    const rise = 1 - Math.pow(1 - pop, 3);
+    let hx = HOVER.x + Math.sin(t * 1.7) * 0.012;
+    let hy = HOVER.y * rise + Math.sin(t * 3.2) * 0.014 * rise;
+    const hoverTilt = Math.sin(t * 2.1) * 0.06;
+    if (leaveT < 0) { placeSpirit(hx, hy, SP_Z, sc, hoverTilt, 1, 1 + Math.sin(t * 6.4) * 0.015, t); return; }
+
+    // leaving: hover a moment, fly into the bag, sink in
+    const P0 = new THREE.Vector3(hx, hy, SP_Z), mouth = bag.userData.mouth;
+    const P2 = new THREE.Vector3(mouth.x, mouth.y + 0.03, mouth.z), P1 = new THREE.Vector3((P0.x + P2.x) / 2, Math.max(P0.y, P2.y) + 0.2, (P0.z + P2.z) / 2);
+    const FLY0 = 0.35, FLY = 1.4, SINK = 0.35;
+    if (leaveT < FLY0) { placeSpirit(hx, hy, SP_Z, 1, hoverTilt, 1, 1, t); return; }
+    if (leaveT < FLY0 + FLY) {
+      const u = smooth((leaveT - FLY0) / FLY), p = bez(P0, P1, P2, u);
+      placeSpirit(p.x, p.y, p.z, 1 - 0.62 * u, -0.35 * Math.sin(u * Math.PI), 1, 1, t); return;
+    }
+    if (leaveT < FLY0 + FLY + SINK) {
+      const u = (leaveT - FLY0 - FLY) / SINK;
+      placeSpirit(P2.x, P2.y - 0.17 * u, P2.z, 0.38, 0, 1, 1, t); return;
+    }
+    if (!spirit.userData.gone) {
+      spirit.userData.gone = true; setActor(false);
+      burst(new THREE.Vector3(mouth.x, mouth.y, mouth.z), 16);
+      bag.userData.wob = 0;
     }
   }
 
-  function animateSpirit(t) {
-    const H = C.characterHeight * (512 / 429);           // image canvas height for the visible figure
-    const pop = clamp(t / 0.55, 0, 1), sc = easeOutBack(pop);
-    // hopping: A <-> B
-    const A = 0.26, HOP = 0.62, PAUSE = 0.22, CYC = HOP + PAUSE;
-    const th = Math.max(0, t - 0.6);
-    const n = Math.floor(th / CYC), local = th - n * CYC;
-    const dirR = n % 2 === 0;                            // moving left->right first
-    const u = clamp(local / HOP, 0, 1);
-    const xs = dirR ? -A : A, xe = dirR ? A : -A;
-    const ease = u * u * (3 - 2 * u);
-    let x, y, squash = 0, tilt = 0;
-    if (t < 0.6) { x = -A; y = 0; }
-    else if (local <= HOP) {
-      x = xs + (xe - xs) * ease; y = 4 * 0.11 * u * (1 - u);
-      squash = u < 0.12 ? -(1 - u / 0.12) * 0.0 : 0; tilt = (dirR ? -1 : 1) * Math.sin(u * Math.PI) * 0.22;
-      squash = Math.sin(u * Math.PI) * -0.10;            // stretch while in the air
-    } else {
-      x = xe; y = 0; const k = (local - HOP) / PAUSE; squash = Math.sin(clamp(k, 0, 1) * Math.PI) * 0.22;   // squash on landing
+  function updateCelebration(dt) {
+    ct += dt;
+    const E = spirit.userData, pulse = 0.5 + 0.5 * Math.sin(ct * 8);
+    blocks.forEach((b) => { b.mesh.material.emissive.setRGB(0.5 * pulse, 0.35 * pulse, 0); b.mesh.material.color.lerp(new THREE.Color(0xffd54a), 0.04); });
+    statueMats.forEach((m) => m.emissive.setRGB(0.3 * pulse, 0.22 * pulse, 0));
+
+    if (ct >= T_POP && !E.popped) {
+      E.popped = true; E.t0 = ct; setActor(true);
+      play("yahaha"); showDialog(T.dlgFound); burst(new THREE.Vector3(HOVER.x, 0.1, SP_Z), 18);
+      bag.visible = true; bag.scale.setScalar(0.001); bag.userData.t0 = ct + 0.25;
     }
-    // fresh hop start crouch
-    if (t >= 0.6 && local <= HOP && u < 0.1) squash = Math.max(squash, (1 - u / 0.1) * 0.12);
-    spirit.position.set(x, y + 0.012, SP_Z + (dirR ? 0 : 0));
-    spirit.scale.set(H * sc * (1 + squash * 0.7), H * sc * (1 - squash), 1);
-    spirit.material.rotation = tilt;
+    if (ct >= T_GOLD && !E.gold) {
+      E.gold = true; gold.visible = true; gold.userData.t0 = ct; play("seed");
+      burst(new THREE.Vector3(spirit.position.x, 0.18, SP_Z), 18);
+      phase = "collect"; setHint(""); hideDialog(); itemEl.classList.add("show");
+    }
+    if (E.popped) {
+      const ta = ct - E.t0;
+      if (leaveT >= 0) {
+        leaveT += dt;
+        if (leaveT >= 0.35 && !E.leaveSound) { E.leaveSound = true; play("hehe"); }
+        if (leaveT >= 2.3 && !E.line) { E.line = true; showDialog(T.openGift); }
+        if (leaveT >= 4.4 && !E.card) { E.card = true; $("cardMsg").textContent = T.message; $("card").classList.add("show"); }
+      }
+      if (!E.gone) spiritTick(ta, dt);
+      // gift bag pop-in + wiggle
+      const bt = clamp((ct - bag.userData.t0) / 0.5, 0, 1); let sc = easeOutBack(bt);
+      if (bag.userData.wob !== undefined) { bag.userData.wob += dt; const w = bag.userData.wob; bag.rotation.z = Math.sin(w * 22) * 0.12 * Math.exp(-w * 3); sc *= 1 + 0.08 * Math.exp(-w * 4) * Math.sin(w * 20); }
+      bag.scale.setScalar(Math.max(0.001, sc));
+    }
   }
 
   function updateGold(dt) {
@@ -354,29 +478,27 @@
     const t = ct - gold.userData.t0;
     const tx = 0, ty = 0.36, tz = 0.12, GS = 1.4;
     if (t < 0.9) {            // toss from the spirit up to the hover spot
-      const u = t / 0.9, sx = spirit.position.x;
+      const u = t / 0.9, sx = HOVER.x;
       gold.position.set(sx + (tx - sx) * u, 0.1 + (ty - 0.1) * u + Math.sin(u * Math.PI) * 0.22, SP_Z + (tz - SP_Z) * u);
       const s = easeOutBack(Math.min(1, t / 0.4)) * GS; gold.scale.setScalar(s);
-    } else {
+    } else if (gold.userData.collect === undefined) {
       gold.position.set(tx, ty + Math.sin(t * 3) * 0.02, tz);
+      gold.scale.setScalar(GS * (1 + 0.04 * Math.sin(t * 5)));
     }
-    gold.rotation.y += dt * 2.2;
     glow.material.opacity = 0.6 + 0.3 * Math.sin(t * 6);
-    glow.scale.setScalar(0.24 + 0.04 * Math.sin(t * 6));
-    if (t >= 0.9) gold.scale.setScalar(GS * (1 + 0.04 * Math.sin(t * 5)));
+    glow.scale.setScalar(0.30 + 0.05 * Math.sin(t * 6));
     if (phase === "collect" && Math.random() < 0.15) burst(gold.position.clone().add(new THREE.Vector3(0, 0.06, 0)), 1);
   }
 
   function collectGold() {
-    phase = "done"; setHint("");
+    phase = "leaving"; setHint(""); itemEl.classList.remove("show");
+    play("click");
     const n = (parseInt(localStorage.getItem(C.storageKey) || "0", 10) || 0) + 1;
     try { localStorage.setItem(C.storageKey, String(n)); } catch (e) {}
-    gold.userData.collect = 0;
+    gold.userData.collect = 0; leaveT = 0;
     burst(gold.position.clone(), 30);
     $("n").textContent = String(n);
     const el = $("count"); el.classList.add("bump"); setTimeout(() => el.classList.remove("bump"), 300);
-    $("cardMsg").textContent = T.message;
-    setTimeout(() => $("card").classList.add("show"), 500);
   }
 
   function updateParticles(dt) {
@@ -429,8 +551,9 @@
     }
     if (world && world.visible) {
       updateBlocks(dt, time);
-      if (phase === "celebrate" || phase === "collect") { updateCelebration(dt); updateGold(dt); }
-      else if (phase === "done") { ct += dt; updateCelebration(dt); if (spirit.visible) animateSpirit(ct - spirit.userData.t0); updateGold(dt); collectAnim(dt); }
+      if (mixer) mixer.update(dt);
+      if (phase === "celebrate" || phase === "collect" || phase === "leaving") { updateCelebration(dt); updateGold(dt); collectAnim(dt); if (phase === "leaving" && spirit.userData.line) phase = "done"; }
+      else if (phase === "done") { updateCelebration(dt); updateGold(dt); collectAnim(dt); }
       updateParticles(dt);
     }
     renderer.render(scene, camera);
@@ -439,7 +562,7 @@
     if (gold.userData.collect === undefined) return;
     gold.userData.collect += dt; const u = Math.min(1, gold.userData.collect / 0.45);
     if (u >= 1) { gold.visible = false; gold.userData.collect = undefined; return; }
-    gold.scale.setScalar(1.4 + u * 1.2); gold.position.y += dt * 0.5; glow.material.opacity = 1 - u;
+    gold.scale.setScalar(1.4 + u * 1.2); gold.position.y += dt * 0.5; glow.material.opacity = 1 - u; gold.userData.sp.material.opacity = 1 - u;
   }
 
   // ---------- AR mode ----------
@@ -502,5 +625,5 @@
   }
 
   // for tests / debugging
-  window.__puzzle = { get phase() { return phase; }, get blocks() { return blocks; }, get mode() { return mode; }, screen(i, j, y) { const v = new THREE.Vector3(cellX(i), y === undefined ? REST_Y : y, cellZ(j)); world.updateMatrixWorld(true); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); v.applyMatrix4(world.matrixWorld).project(camera); const r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }, goldScreen() { const v = gold.position.clone(); v.y += 0.07; world.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); v.applyMatrix4(world.matrixWorld).project(camera); const r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }, cellX, cellZ, startCelebration, targetCells, get occ() { return occ; } };
+  window.__puzzle = { get model() { return modelObj; }, get phase() { return phase; }, get blocks() { return blocks; }, get mode() { return mode; }, screen(i, j, y) { const v = new THREE.Vector3(cellX(i), y === undefined ? REST_Y : y, cellZ(j)); world.updateMatrixWorld(true); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); v.applyMatrix4(world.matrixWorld).project(camera); const r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }, goldScreen() { const v = gold.position.clone(); v.y += 0.07; world.updateMatrixWorld(true); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); v.applyMatrix4(world.matrixWorld).project(camera); const r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; }, cellX, cellZ, startCelebration, targetCells, get occ() { return occ; } };
 })();
