@@ -100,7 +100,7 @@ window.CONFIG = {
       itemBtn: "Recibir",
       again: "Jugar otra vez",
       openGift: "¡Abre el regalito!",
-      message: "¡Feliz cumpleaños! (edita este mensaje en config.js)"
+      message: "Feliz Navidad amor de mi vida"
     }
   }
 };
