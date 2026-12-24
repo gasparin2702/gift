@@ -8,7 +8,7 @@ window.CONFIG = {
 
   // Files you can swap for your own (keep the same names, or change the paths here)
   assets: {
-    character: "assets/model.glb",   // transparent PNG, feet at the bottom edge, roughly square
+    character: "assets/character.png",   // transparent PNG, feet at the bottom edge, roughly square
     // Sound cues. Replace any of them with your own file (.mp3 / .wav / .ogg).
     sfx: {
       find:   "assets/sfx_find.mp3",     // puzzle solved
@@ -20,7 +20,7 @@ window.CONFIG = {
     },
     gift:      "assets/gift.png",        // the picture of the gift (shown in the world and in the item panel)
     // Optional 3D model for the character (.glb). Leave "" to use character.png. See README.
-    model:     "",
+    model:     "assets/model.glb",
     pattern:   "assets/marker.patt",     // marker pattern (generated together with marker.png)
     markerImg: "assets/marker.png",      // only used by the no-camera mode as a table top
     cameraParams: "libs/data/camera_para.dat"
