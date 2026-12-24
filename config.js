@@ -80,7 +80,9 @@ window.CONFIG = {
       itemBtn: "Receive",
       again: "Play again",
       openGift: "Open your little gift!",
-      message: "Happy birthday! (edit this message in config.js)"
+      // The message accepts a little HTML: <b class="hl-red|hl-yellow|hl-cyan|hl-pink|hl-green">word</b> colours a word.
+      message: '<b class="hl-red">Merry Christmas</b> my beautiful <b class="hl-yellow">little moon</b>, I wanted to bring a bit of this little world that <b class="hl-cyan">binds&nbsp;us</b> so much right in front of you and make it real.',
+      signoff: '<b class="hl-pink">I love you</b>'
     },
     es: {
       title: "Un pequeño acertijo para ti",
@@ -104,7 +106,9 @@ window.CONFIG = {
       itemBtn: "Recibir",
       again: "Jugar otra vez",
       openGift: "¡Abre el regalito!",
-      message: "¡Feliz cumpleaños! (edita este mensaje en config.js)"
+      // The message accepts a little HTML: <b class="hl-red|hl-yellow|hl-cyan|hl-pink|hl-green">word</b> colours a word.
+      message: '<b class="hl-red">Feliz navidad</b> mi <b class="hl-yellow">lunita</b> hermosa, quise brindar un poco de este mundito que <b class="hl-cyan">nos&nbsp;une</b> tanto al frente de ti y hacerlo realidad.',
+      signoff: '<b class="hl-pink">Te amo</b>'
     }
   }
 };

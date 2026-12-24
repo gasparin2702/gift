@@ -451,7 +451,7 @@
         leaveT += dt;
         if (leaveT >= 0.35 && !E.leaveSound) { E.leaveSound = true; play("hehe"); }
         if (leaveT >= 2.3 && !E.line) { E.line = true; showDialog(T.openGift); }
-        if (leaveT >= 4.4 && !E.card) { E.card = true; $("cardMsg").textContent = T.message; $("card").classList.add("show"); }
+        if (leaveT >= 4.4 && !E.card) { E.card = true; $("cardWho").textContent = T.speaker; $("cardMsg").innerHTML = T.message; $("cardLove").innerHTML = T.signoff || ""; $("card").classList.add("show"); hideDialog(); }
       }
       if (!E.gone) spiritTick(ta, dt);
       // gift bag pop-in + wiggle
