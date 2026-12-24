@@ -8,7 +8,7 @@ window.CONFIG = {
 
   // Files you can swap for your own (keep the same names, or change the paths here)
   assets: {
-    character: "assets/character.png",   // transparent PNG, feet at the bottom edge, roughly square
+    character: "assets/model.glb",   // transparent PNG, feet at the bottom edge, roughly square
     // Sound cues. Replace any of them with your own file (.mp3 / .wav / .ogg).
     sfx: {
       find:   "assets/sfx_find.mp3",     // puzzle solved
