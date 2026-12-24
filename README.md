@@ -7,6 +7,11 @@ playing its jingle and hands you a golden treasure. Tap the treasure to collect 
 
 There is also a **no-camera mode** (button on the start screen, and offered automatically if the camera fails).
 
+## Look and feel
+The card turns into a small floating forest island: grass that sways, flowers, mushrooms, rocks, low-poly trees, a mossy statue,
+a stone plaza, metal blocks with a glowing inlay, light beams, fireflies and falling leaves. All of it is drawn by `decor.js`
+(no image files). If a phone struggles, set `quality: "low"` in `config.js` (no shadows, less grass, no beams).
+
 ## Replace the character, gift picture and sounds
 | What | File | Notes |
 |---|---|---|

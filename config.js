@@ -20,11 +20,14 @@ window.CONFIG = {
     },
     gift:      "assets/gift.png",        // the picture of the gift (shown in the world and in the item panel)
     // Optional 3D model for the character (.glb). Leave "" to use character.png. See README.
-    model:     "assets/model.glb",
+    model:     "",
     pattern:   "assets/marker.patt",     // marker pattern (generated together with marker.png)
     markerImg: "assets/marker.png",      // only used by the no-camera mode as a table top
     cameraParams: "libs/data/camera_para.dat"
   },
+
+  // "high" = shadows, lots of grass, light beams, fireflies. "low" = lighter version if a phone struggles.
+  quality: "high",
 
   // Size of the character, in "marker widths" (0.28 is a bit over a quarter of the card width)
   characterHeight: 0.28,
@@ -35,8 +38,9 @@ window.CONFIG = {
   modelCredit: "Model: Makar from Wind Waker - The Legend Of Zelda by Jaspreet Singh, CC BY",
 
   // Leaf copter on its head: y = height as a fraction of the character image (0.9 = near the top),
-  // modelY = same for a 3D model (1.0 = right above its head), width in marker units. enabled:false removes it.
-  propeller: { enabled: true, y: 0.9, modelY: 1.0, width: 0.2 },
+  // width in marker units. enabled:false removes it. With a 3D model the copter is held in its hand on a stalk
+  // (stalk = stalk length; hand = where the hand is, in the model's own units from the middle of its feet; the default fits the Makar model).
+  propeller: { enabled: true, y: 0.9, width: 0.2, stalk: 0.12 /*, hand: [0.215, 0.198, -0.007] */ },
 
   // The statue. "X" = stone block. Always 5 columns x 5 rows. Top row is the far side.
   pattern: [
@@ -100,7 +104,7 @@ window.CONFIG = {
       itemBtn: "Recibir",
       again: "Jugar otra vez",
       openGift: "¡Abre el regalito!",
-      message: "Feliz Navidad amor de mi vida"
+      message: "¡Feliz cumpleaños! (edita este mensaje en config.js)"
     }
   }
 };

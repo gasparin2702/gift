@@ -26,7 +26,7 @@
   let source = null, arCtx = null, markerRoot = null;
   let everSeen = false, lostFor = 0;
   const clock = new THREE.Clock();
-  let raf = 0;
+  let raf = 0, decor = null;
   let blocks = [], occ = new Map();
   let held = null, grabOff = new THREE.Vector2(), ring;
   let phase = "idle";            // idle | play | celebrate | collect | done
@@ -97,7 +97,7 @@
     cancelAnimationFrame(raf);
     if (renderer) renderer.dispose();
     if (source && source.domElement && source.domElement.srcObject) source.domElement.srcObject.getTracks().forEach((t) => t.stop());
-    source = null; arCtx = null; markerRoot = null; world = null; held = null; phase = "idle";
+    decor = null; source = null; arCtx = null; markerRoot = null; world = null; held = null; phase = "idle";
     blocks = []; occ.clear(); statueMats = []; boardTiles = []; particles.length = 0;
     renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true, alpha: true });
     renderer.setClearColor(0x000000, 0);
@@ -111,33 +111,20 @@
 
   function buildWorld() {
     world = new THREE.Group(); scene.add(world);
-    world.add(new THREE.AmbientLight(0xffffff, 0.6));
-    const dl = new THREE.DirectionalLight(0xffffff, 0.55); dl.position.set(0.6, 1.2, 0.9); world.add(dl, dl.target);
+    decor = Decor.build({ world, scene, renderer, demo: mode === "demo", quality: C.quality, leafTex: LEAF, CELL, ZC, STATUE_Z, STATUE_Y0 });
 
-    // soft disc under everything
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.62, 48), new THREE.MeshBasicMaterial({ color: 0x0a2016, transparent: true, opacity: 0.22, depthWrite: false }));
-    disc.rotation.x = -Math.PI / 2; disc.position.y = 0.002; disc.renderOrder = 1; world.add(disc);
-
-    // board tiles
-    for (let i = -BOARD; i <= BOARD; i++) for (let j = -BOARD; j <= BOARD; j++) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(CELL * 0.93, CELL * 0.93), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.2, depthWrite: false }));
-      m.renderOrder = 2; m.rotation.x = -Math.PI / 2; m.position.set(cellX(i), 0.004, cellZ(j)); world.add(m); boardTiles.push(m);
-    }
-
-    // statue: pedestal + stone blocks
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xcfc9b4, roughness: 0.9, metalness: 0.0 });
-    const edgeMat = new THREE.LineBasicMaterial({ color: 0x5b5a4e });
-    statueMats.push(stoneMat);
-    const ped = new THREE.Mesh(new THREE.BoxGeometry(CELL * 5.8, STATUE_Y0, CELL * 1.6), stoneMat);
-    ped.position.set(0, STATUE_Y0 / 2, STATUE_Z); world.add(ped);
-    const boxG = new THREE.BoxGeometry(CELL * 0.98, CELL * 0.98, CELL * 0.98);
-    const edgesG = new THREE.EdgesGeometry(boxG);
+    // statue: mossy pedestal + stone blocks
+    statueMats.push(decor.mats.pedestal, ...decor.mats.stoneSet);
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(CELL * 5.8, STATUE_Y0, CELL * 1.6), decor.mats.pedestal);
+    ped.position.set(0, STATUE_Y0 / 2, STATUE_Z); ped.castShadow = ped.receiveShadow = true; world.add(ped);
+    const sBox = new THREE.BoxGeometry(CELL * 0.99, CELL * 0.99, CELL * 0.99), cubes = [];
     C.pattern.forEach((row, r) => [...row].forEach((ch, c) => {
       if (ch !== "X") return;
-      const m = new THREE.Mesh(boxG, stoneMat);
+      const m = new THREE.Mesh(sBox, decor.mats.stoneSet[(r * 5 + c * 3) % 3]);
       m.position.set(cellX(c - BOARD), STATUE_Y0 + (4 - r) * CELL + CELL / 2, STATUE_Z);
-      m.add(new THREE.LineSegments(edgesG, edgeMat)); world.add(m);
+      m.castShadow = m.receiveShadow = true; world.add(m); cubes.push(m);
     }));
+    decor.decorateStatue(cubes, ped);
 
     // magnet ring under held block
     ring = new THREE.Mesh(new THREE.RingGeometry(CELL * 0.55, CELL * 0.7, 32), new THREE.MeshBasicMaterial({ color: 0x4de1ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
@@ -191,6 +178,7 @@
     g.add(pf, pb, pl, pr, pd);
     const hm = new THREE.MeshStandardMaterial({ color: 0xfff1d6, roughness: 0.6 });
     [d / 2 + 0.002, -d / 2 - 0.002].forEach((z) => { const t = new THREE.Mesh(new THREE.TorusGeometry(w * 0.27, 0.0045, 8, 28, Math.PI), hm); t.position.set(0, h, z); g.add(t); });
+    g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
     g.userData.mouth = new THREE.Vector3(BAG.x, h, BAG.z);
     return g;
   }
@@ -207,19 +195,17 @@
   }
 
   // ---------- puzzle ----------
-  const steelMat = () => new THREE.MeshStandardMaterial({ color: 0x8ea3b8, metalness: 0.35, roughness: 0.42, emissive: 0x000000 });
   const boxG = new THREE.BoxGeometry(CELL * 0.96, CELL * 0.96, CELL * 0.96);
   const edgesG = new THREE.EdgesGeometry(boxG);
 
   function makeBlock(i, j) {
     const obj = new THREE.Group();
-    const mesh = new THREE.Mesh(boxG, steelMat());
-    const edges = new THREE.LineSegments(edgesG, new THREE.LineBasicMaterial({ color: 0x22313f }));
+    const mesh = new THREE.Mesh(boxG, decor.mats.makeBlock()); mesh.castShadow = mesh.receiveShadow = true;
     const hit = new THREE.Mesh(new THREE.BoxGeometry(CELL * 1.5, CELL * 1.5, CELL * 1.5), new THREE.MeshBasicMaterial()); hit.visible = false;
-    obj.add(mesh, edges, hit);
+    obj.add(mesh, hit);
     obj.position.set(cellX(i), REST_Y, cellZ(j));
     world.add(obj);
-    const b = { obj, mesh, edges, hit, i, j, wob: Math.random() * 6 };
+    const b = { obj, mesh, hit, i, j, wob: Math.random() * 6 };
     hit.userData.block = b;
     occ.set(key(i, j), b);
     return b;
@@ -364,12 +350,13 @@
     if (modelObj) modelObj.visible = v;
     prop.visible = v && C.propeller.enabled !== false;
     stalk.visible = prop.visible && !!modelObj;
+    if (decor && decor.blobMesh && !v) decor.blobMesh.visible = false;
   }
   function loadModel() {
     if (!C.assets.model || !THREE.GLTFLoader) return;
     new THREE.GLTFLoader().load(C.assets.model, (gltf) => {
       const root = gltf.scene;
-      root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; if (o.material && o.material.metalness > 0.6) o.material.metalness = 0.2; } });
+      root.traverse((o) => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = true; if (o.material && o.material.metalness > 0.6) o.material.metalness = 0.2; } });
       const box = new THREE.Box3().setFromObject(root, true), size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
       root.position.set(-c.x, -box.min.y, -c.z);
       const holder = new THREE.Group(); holder.rotation.order = "YXZ"; holder.add(root);
@@ -405,6 +392,7 @@
       const ph = C.propeller.y * H * sc * sy;
       px = x - Math.sin(tilt) * ph; py = y + Math.cos(tilt) * ph; pz = z + 0.001;
     }
+    if (decor && decor.blobMesh) { const bl = decor.blobMesh; bl.visible = true; bl.position.set(x, 0.009, z); const k = sc * (1 - Math.min(0.5, y * 1.2)) * 1.3; bl.scale.set(k, k, 1); }
     prop.position.set(px, py, pz);
     const spin = t * 38;
     prop.scale.set(Math.max(0.1, Math.abs(Math.cos(spin))) * w, w * 0.26, 1);
@@ -444,7 +432,7 @@
   function updateCelebration(dt) {
     ct += dt;
     const E = spirit.userData, pulse = 0.5 + 0.5 * Math.sin(ct * 8);
-    blocks.forEach((b) => { b.mesh.material.emissive.setRGB(0.5 * pulse, 0.35 * pulse, 0); b.mesh.material.color.lerp(new THREE.Color(0xffd54a), 0.04); });
+    blocks.forEach((b) => { const mt = b.mesh.material; mt.emissive.setRGB(1, 0.72, 0.2); mt.emissiveIntensity = 0.5 + 1.1 * pulse; });
     statueMats.forEach((m) => m.emissive.setRGB(0.3 * pulse, 0.22 * pulse, 0));
 
     if (ct >= T_POP && !E.popped) {
@@ -527,8 +515,8 @@
       o.rotation.z += ((isHeld ? Math.sin(time * 5 + b.wob) * 0.07 : 0) - o.rotation.z) * k;
       o.rotation.x += ((isHeld ? Math.cos(time * 4 + b.wob) * 0.07 : 0) - o.rotation.x) * k;
       if (phase === "play") {
-        b.mesh.material.emissive.setRGB(isHeld ? 0.05 : 0, isHeld ? 0.45 : 0, isHeld ? 0.6 : 0);
-        b.edges.material.color.set(isHeld ? 0x4de1ff : 0x22313f);
+        const mt = b.mesh.material; mt.emissive.setHex(0x4de1ff);
+        mt.emissiveIntensity = isHeld ? 1.4 + 0.4 * Math.sin(time * 9 + b.wob) : 0.3 + 0.08 * Math.sin(time * 2 + b.wob);
       }
     });
   }
@@ -552,6 +540,7 @@
     if (world && world.visible) {
       updateBlocks(dt, time);
       if (mixer) mixer.update(dt);
+      if (decor) decor.update(dt, time);
       if (phase === "celebrate" || phase === "collect" || phase === "leaving") { updateCelebration(dt); updateGold(dt); collectAnim(dt); if (phase === "leaving" && spirit.userData.line) phase = "done"; }
       else if (phase === "done") { updateCelebration(dt); updateGold(dt); collectAnim(dt); }
       updateParticles(dt);
@@ -610,16 +599,13 @@
   function fitDemo() {
     const w = window.innerWidth, h = window.innerHeight;
     renderer.setSize(w, h); camera.aspect = w / h;
-    const dist = 1.2 / Math.min(1, camera.aspect * 1.25);
+    const dist = 1.2 / Math.min(1, camera.aspect * 1.6);
     camera.position.set(0, 0.95 * dist, 1.1 * dist); camera.updateProjectionMatrix();
   }
   function startDemo() {
     mode = "demo"; initRenderer(false);
     camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 20);
     buildWorld(); world.visible = true;
-    // tabletop card
-    const card = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.2), new THREE.MeshBasicMaterial({ map: new THREE.TextureLoader().load(C.assets.markerImg) }));
-    card.rotation.x = -Math.PI / 2; card.position.y = -0.01; world.add(card);
     fitDemo(); window.addEventListener("resize", fitDemo);
     bindInput(); everSeen = true; resetPuzzle(); clock.start(); frame();
   }
